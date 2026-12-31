@@ -83,7 +83,15 @@ export function start({ port = 0, host = '127.0.0.1', most = 0, at = '/campus' }
   const world = new World({ most }),
     ill = { how: '' }, // for the tests: 'refuse', 'silent' or 'mute' plays a broken server
     env = { db: memory(), admin: '', salt: 'local' },
-    lines = new Set();
+    lines = new Set(),
+    // as in worker.mjs: one bad message must not end it for everybody
+    safe = (f) => {
+      try {
+        f();
+      } catch (e) {
+        console.error(e);
+      }
+    };
   const server = http.createServer(async (req, res) => {
     const name = decodeURIComponent(req.url.split('?')[0]).replace(/^\/+/, '') || 'index.html';
     if (name === 'api/chat') {
@@ -124,17 +132,17 @@ export function start({ port = 0, host = '127.0.0.1', most = 0, at = '/campus' }
     const w = socket(
       req,
       s,
-      (m) => ill.how !== 'mute' && world.hear(p, m),
+      (m) => ill.how !== 'mute' && safe(() => world.hear(p, m)),
       () => {
         lines.delete(w);
         world.leave(p);
       },
     );
     lines.add(w);
-    p = world.join(w.send);
+    p = world.join(w.send, req.socket.remoteAddress);
     p.shut = w.shut;
   });
-  const beat = setInterval(() => world.tick(), TICK);
+  const beat = setInterval(() => safe(() => world.tick()), TICK);
   return new Promise((r, no) => {
     server.on('error', no);
     server.listen(port, host, () =>

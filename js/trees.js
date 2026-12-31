@@ -5,6 +5,7 @@ import { D, U, GL, ground, farGround, rng, lampLit, lite, pixels, X0, Z0, X1, Z1
 import { kindAt, onRoad, SURF } from './world.js';
 import { leafAtlas } from './leaves.js';
 import { SP, grow } from './species.js';
+import { GROUNDS, rim, toLocal } from './ball.mjs';
 const N = 16,
   FR = 8,
   PX = lite ? 64 : 128,
@@ -121,7 +122,8 @@ export function makeTrees(scene, renderer) {
     const h = 0.7 + R() * R() * 1.9,
       k = R() < 0.045 && q[2] < 0.5 ? 15 : 12,
       r = R();
-    if (!D.opened?.(x, z) && !D.cleared?.(x, z)) put(x, z, ground(x, z) - 0.05, h, k, r, false);
+    if (!D.opened?.(x, z) && !D.cleared?.(x, z) && !GROUNDS.some((g) => rim(g, ...toLocal(g, x, z)) < 1.03))
+      put(x, z, ground(x, z) - 0.05, h, k, r, false);
   } // undergrowth
   for (let i = 0, n = 0; i < 400000 && n < (lite ? 16000 : 58000); i++) {
     const x = R() * 7900 - 3950,

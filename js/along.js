@@ -32,6 +32,7 @@ const WHY = {
   far: 'You are too far apart. Walk up to them.',
   later: 'They said no a moment ago. Give it a few minutes.',
   crowd: 'That crew is full: twelve at most.',
+  match: 'Not in the middle of a cricket match. Try again later.',
   busy: 'Somebody else is asking them right now. Try again in a moment.',
   gone: 'That crew has gone home. You can still walk around.',
   name: 'That name does not work. Two letters at least.',

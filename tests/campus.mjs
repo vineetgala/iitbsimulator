@@ -246,6 +246,14 @@ try {
     'over the line',
     u.got.some((m) => m[0] === 'n' && m[1][0][1] === 1) && u.got.some((m) => m.t === 'who' && m.who.some((w) => w[1] === 'आशा')),
   );
+  const say = console.error;
+  console.error = () => {}; // it is written down, and that is all
+  u.send('{"t":{"toString":1,"valueOf":1}}');
+  u.send('{"t":"cr","do":"near","g":0}');
+  u.send('{"t":"cr","do":"make","g":0,"pin":{"toString":1,"valueOf":1}}');
+  await wait(150);
+  console.error = say;
+  is('a bad message ends nothing', (await fetch(s.url)).ok && u.readyState === 1);
   v.close();
   await wait(150);
   is(

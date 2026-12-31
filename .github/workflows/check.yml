@@ -13,3 +13,4 @@ jobs:
       - run: node tests/check.mjs
       - run: node tests/chat.mjs
       - run: node tests/campus.mjs
+      - run: node tests/cricket.mjs

@@ -1,5 +1,6 @@
 // Shared state: data loading, terrain height lookup, collision grid, seeded random.
 import * as THREE from 'three';
+import { GROUNDS, rim, toLocal } from './ball.mjs';
 export const X0 = -1880,
   Z0 = -1580,
   X1 = 1400,
@@ -199,7 +200,12 @@ export async function load(progress) {
   D.NZ = NZ;
   D.cls = un64(t.cls);
   D.tree = new Int16Array(un64(D.trees.d).buffer);
-  D.cityB = un64(D.city.d);
+  // the satellite takes the bare pitch of the western ground for a shed
+  const B = un64(D.city.d),
+    box = new DataView(B.buffer, B.byteOffset),
+    onPitch = (o) => GROUNDS.some((g) => rim(g, ...toLocal(g, box.getInt16(o, true) / 5, box.getInt16(o + 2, true) / 5)) < 1);
+  let shed;
+  D.cityB = B.filter((_, i) => !(i & 7 ? shed : (shed = onPitch(i))));
   D.far.H = Float32Array.from(new Int16Array(un64(D.far.h).buffer), (v) => v / 20);
   // where a lake runs off the detailed area, sink the bank at the border so both waters meet
   for (let j = 0; j < NZ; j++)

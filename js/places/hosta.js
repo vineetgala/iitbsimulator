@@ -878,10 +878,10 @@ function goal(F, u, v, dir) {
   });
   F.off();
 }
-function net(F, u, v, dir, w = 9) {
+function net(F, u, v, dir, w = 9, on = 'detail') {
   F.on(u, v, G(F, u, v) - 0.02, dir);
   for (const s of [-1, 1]) F.box((s * w) / 2, 0, 0, 0.09, 2.45, 0.09, '#8b9294', { k: 5, solid: true, no: 'd' });
-  F.detail(() => F.sheer([-w / 2, 0], [w / 2, 0], 1.45, 0.95, '#d8d8d0', 'mesh'));
+  F[on](() => F.sheer([-w / 2, 0], [w / 2, 0], 1.45, 0.95, '#d8d8d0', 'mesh'));
   F.off();
 }
 function court(F, u0, v0, u1, v1, c, lc = '#e8e6dc') {
@@ -1605,7 +1605,7 @@ const h2w = H2.part(0, -O2, {
     // courts: football west, cricket and lawn, basketball in the north-east
     goal(F, -45, -46 + O2, 'E');
     goal(F, -14, -46 + O2, 'W');
-    net(F, -26, -16 + O2, 'E');
+    net(F, -26, -16 + O2, 'E', 9, 'loose'); // it crosses the pitch: js/cricket.js takes it down for a match
     court(F, 14, -83 + O2, 40, -71 + O2, '#6f7f86');
     hoop(F, 14.6, -77 + O2, 'E');
     hoop(F, 39.4, -77 + O2, 'W');

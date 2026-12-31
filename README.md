@@ -35,6 +35,7 @@ The camera behind you is a boom tested against walls and ground every frame (`js
 | W, S, Shift | On a mount: go, brake, speed. In a tree: up, down. In the lake: swim, front crawl |
 | F, or the fist button | Punch, on foot. Keep pressing for a combination, or hit while running. People reel, fall, flee or hit back |
 | Space, or the arrow button | Jump, also on a cycle, a scooter and most animals |
+| T, on a cricket ground | Cricket: start a game or join one. Every button in a match shows its key. One person is enough, the computer plays the rest. You can join and leave at any time, between two balls |
 | 1 to 5 | Walk, cycle, tum-tum, drone, map |
 | H | Hides or shows the see-through buttons on a computer |
 | Mouse | Looks around, no button held. Click once to keep it in the game, Esc lets go and opens the menu |
@@ -91,6 +92,7 @@ Solid things are circles and boxes in one grid (`js/solid.js`). Everything that 
 - `js/chat.js` and `api/_chat.mjs`: the campus chat. It shows once the host has a Redis database (on Vercel: Storage, Upstash for Redis). `CHAT_ADMIN`, 12 letters or more, is the moderator's password: type `/mod` and the password in the chat to remove and ban, `/pause` and `/resume` to stop and start it
 - `campus/`: everybody on one campus. `node campus/local.mjs` serves the map with it on your computer: open the address in two windows and you are two people (`--wifi` lets phones on the same wifi in). `world.mjs` holds the rules (who sees whom, crews, punches, cycles), `worker.mjs` puts the same world on Cloudflare (`npx wrangler deploy` inside `campus/`). Up to 500 people at once; when it is full, down or used up for the day, everybody walks on alone and is told so. The page finds its server in `<meta name="campus">` in `index.html`; only the address in `data-on` uses it, so a copy of the site is on its own until you put your own server and address there
 - `js/people.js` draws the others and `js/along.js` does tagging along, following and links. `js/looks.js` is what players can look like
+- Cricket, alone against the computer or with others, on the four grounds of the campus. `js/ball.mjs` is how a ball flies, bounces and rolls, the same sum in the browser and on the server. `campus/cricket.mjs` is the game: teams, captains, overs, runs, wickets, power-ups. `js/cricket.js` is playing it, `js/pitch.js` what it looks like, `js/teams.js` the panel with the teams. `node tests/cricket.mjs` checks the rules, `node tests/match.mjs` plays with real browsers
 - `node tests/campus.mjs` checks the campus server, `node tests/together.mjs crew` and `node tests/together.mjs rides` do it with real browsers, and `node tests/alone.mjs` breaks the server in every way we could think of
 - `js/report.js`: "Report a problem". `api/` and `functions/` pass a report on to a private Discord channel, when `REPORT_WEBHOOK` is set at the host
 - `js/split.js`: cuts big meshes into squares, so that only what is in view is drawn

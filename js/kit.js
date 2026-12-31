@@ -287,6 +287,14 @@ export class Place {
     this.near = n;
     return this;
   } // small things, drawn only when you are close
+  // what can be put away for a while, like a net where cricket is played: a mesh of its own, this.away
+  loose(f) {
+    const n = this.N;
+    this.N = this.W ||= new Buf();
+    this.detail(f);
+    this.N = n;
+    return this;
+  }
   // ---- raw faces. P: 4 corners [u,y,v], n: normal [u,y,v], t: 4 pairs of surface coordinates in metres
   quad(P, n, c, k, t) {
     const B = this.near ? this.N : this.S,
@@ -1127,6 +1135,7 @@ export class Place {
     this.meshes = [];
     if (this.S.count) this.meshes.push((this.shell = mk(this.S.geo(day, this.lamps), M)));
     if (this.N.count) this.small = mk(this.N.geo(day, this.lamps), M);
+    if (this.W) this.away = mk(this.W.geo(day, this.lamps), M);
     if (this.F.count) this.meshes.push((this.face = facade.mesh(sc, this.F)));
     if (this.G.length) {
       const p = [],

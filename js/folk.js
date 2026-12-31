@@ -403,6 +403,7 @@ export function makeFolk(scene, P, items, graph) {
     onScare: null,
     scary: [], // set by life.js: {x, y, z, k} of every leopard and crocodile
     scenes: going,
+    match: false, // real players are on the Gymkhana ground: those of the scene (side) stay away
     all: list,
     alarm(who, x, z) {
       for (const o of F.list) {
@@ -439,10 +440,10 @@ export function makeFolk(scene, P, items, graph) {
       const cx = cam.position.x,
         cz = cam.position.z,
         up = cam.position.y - ground(cx, cz) > 260;
-      going.tick(dt, cam);
+      going.tick(dt, cam, F.match);
       for (const o of list) {
         const d0 = hypot(o.x - cx, o.z - cz);
-        let far = up || d0 > (o.prof ? 90 : o.lv == null ? SEE : 115);
+        let far = up || (o.side && F.match) || d0 > (o.prof ? 90 : o.lv == null ? SEE : 115);
         if (!far && o.lv != null && d0 > 30 && !o.f) {
           if (!(o.vt > t) || o.vt > t + 1) {
             o.vt = t + 0.35 + 0.3 * Math.random();

@@ -1,6 +1,7 @@
 // The one campus everybody walks on: who is here, who tags along with whom, who was hit, which cycle is gone.
 // Nothing in here knows about sockets. local.mjs runs it on your computer, worker.mjs on Cloudflare.
 import { clean, judge, named, stars } from '../api/_chat.mjs';
+import { Cricket } from './cricket.mjs';
 
 export const CAP = 500, // people at once
   TICK = 100; // ms between two rounds of news
@@ -39,6 +40,7 @@ export class World {
     this.most = most;
     this.spent = 0;
     this.day = 0;
+    this.cricket = new Cricket(this);
     this.today();
   }
   // a new day in UTC starts at nothing
@@ -58,11 +60,12 @@ export class World {
     this.leave(p);
     p.shut?.();
   }
-  // ---- coming and going. send: gives a person one message
-  join(send) {
+  // ---- coming and going. send: gives a person one message; from: the address they come from, kept nowhere but here
+  join(send, from) {
     const p = {
       id: 0,
       send,
+      from,
       s: null,
       q: 0,
       near: new Map(),
@@ -79,6 +82,7 @@ export class World {
   }
   leave(p) {
     if (!p.id || !this.all.delete(p.id)) return;
+    this.guest('drop', p);
     if (p.crew) {
       const c = p.crew;
       c.gone.set(p.key, this.now() + BACK);
@@ -90,6 +94,14 @@ export class World {
     this.down.delete(p.id);
     if (!this.came.delete(p.id)) this.went.push(p.id);
     p.id = 0;
+  }
+  // the matches are guests here: if one breaks, everybody else walks on
+  guest(what, p) {
+    try {
+      this.cricket[what](p);
+    } catch (e) {
+      console.error('cricket', what, e?.stack || e);
+    }
   }
   tell(m, but) {
     const s = JSON.stringify(m);
@@ -179,6 +191,7 @@ export class World {
       this.came.add(p.id);
     }
     this.dots(p);
+    this.guest('back', p);
   }
   name(p, m) {
     const n = clean(m.name, 24),
@@ -220,6 +233,7 @@ export class World {
       R = (SEE * 100) ** 2;
     this.beat++;
     this.flush();
+    this.guest('tick');
     // in a big crowd half of the people get their news in one round and half in the next
     const turns = L.length > 200 ? 2 : 1;
     let company = 0;
@@ -233,7 +247,8 @@ export class World {
         if (o === p) continue;
         let d = (o.s[1] - p.s[1]) ** 2 + (o.s[3] - p.s[3]) ** 2;
         if (d >= R) continue;
-        if (p.crew && p.crew === o.crew) d /= 1e6;
+        if (o.cr && !this.cricket.sees(p, o)) continue; // another game on the same ground
+        if ((p.crew && p.crew === o.crew) || (p.cr && p.cr === o.cr)) d /= 1e6;
         if ((c.length === NEAR && d >= far[NEAR - 1]) || this.hidden(p, o)) continue;
         let i = Math.min(c.length, NEAR - 1);
         for (; i > 0 && far[i - 1] > d; i--) {
@@ -377,6 +392,7 @@ const DO = {
       if (why) return this.to(p, { t: 'no', why });
     }
     if (m.look !== undefined) p.look = int(m.look, 0, 31) ?? p.look;
+    this.guest('renamed', p);
     this.tell({ t: 'who', who: [this.card(p)] });
   },
   // may I tag along?
@@ -387,6 +403,7 @@ const DO = {
     if (Math.hypot(o.s[1] - p.s[1], o.s[3] - p.s[3]) > 1500) return this.to(p, { t: 'no', why: 'far' });
     if ((this.no.get(p.key + '>' + o.key) || 0) > now) return this.to(p, { t: 'no', why: 'later' });
     if (o.crew && !this.room(o.crew)) return this.to(p, { t: 'no', why: 'crowd' });
+    if (this.cricket.busy(p) || this.cricket.busy(o)) return this.to(p, { t: 'no', why: 'match' });
     if (o.ask && o.ask.till > now && o.ask.id !== p.id) return this.to(p, { t: 'no', why: 'busy' });
     o.ask = { id: p.id, till: now + ASK };
     this.to(o, { t: 'ask', id: p.id });
@@ -457,6 +474,7 @@ const DO = {
       dz = +m.dz,
       l = Math.hypot(dx, dz);
     if (!o || o === p || n === null || !(l > 0.01) || !p.s || !o.s || this.hidden(p, o)) return;
+    if (this.cricket.busy(p) || this.cricket.busy(o)) return; // no fists in the middle of a match
     if (p.s[7] !== FOOT || o.s[7] !== FOOT || now < p.down || now < o.safe || now - p.hitAt < 180) return;
     // both places are a moment old, so there is some room for error
     if (Math.hypot(o.s[1] - p.s[1], o.s[3] - p.s[3]) > 340 || Math.abs(o.s[2] - p.s[2]) > 200) return;
@@ -481,6 +499,9 @@ const DO = {
       ...(big && { big: 1 }),
     });
     for (const q of this.all.values()) if (q === p || q === o || (q.near.has(o.id) && q.near.has(p.id))) q.send(s);
+  },
+  cr(p, m, now) {
+    this.cricket.hear(p, m, now);
   },
   // somebody gets on a parked cycle or scooter
   take(p, m) {

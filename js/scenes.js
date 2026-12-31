@@ -395,7 +395,7 @@ export function makeScenes({ scene, add, find, items, onRoad, P }) {
       const Y = (z) => ground(F.x, z),
         bowlEnd = F.z + 9,
         batEnd = F.z - 9,
-        o0 = { kind: 'idle', n: 'Gymkhana Cricket Ground' },
+        o0 = { kind: 'idle', n: 'Gymkhana Cricket Ground', side: 1 },
         bat = add({
           ...o0,
           x: F.x - 0.45,
@@ -460,7 +460,7 @@ export function makeScenes({ scene, add, find, items, onRoad, P }) {
         wood = [];
       for (const z of [batEnd - 0.7, bowlEnd + 0.7])
         for (const x of [-0.11, 0, 0.11]) wood.push(tint(blk(0.035, 0.71, 0.035), '#d9bd86', F.x + x, Y(z) + 0.36, z));
-      mesh(wood);
+      const stumps = mesh(wood);
       bowl.act = (p, t, o) => {
         const k = o.arm_ || 0;
         if (k > 0)
@@ -482,6 +482,8 @@ export function makeScenes({ scene, add, find, items, onRoad, P }) {
         z: F.z,
         r: 170,
         mesh: b,
+        side: 1,
+        stumps,
         tick(dt) {
           const t0 = T;
           T += dt;
@@ -580,9 +582,10 @@ export function makeScenes({ scene, add, find, items, onRoad, P }) {
   }
   return {
     acts,
-    tick(dt, cam) {
+    tick(dt, cam, match) {
       for (const a of acts) {
-        const on = hypot(a.x - cam.position.x, a.z - cam.position.z) < a.r && cam.position.y - ground(a.x, a.z) < 200;
+        if (a.stumps) a.stumps.visible = !match;
+        const on = !(a.side && match) && hypot(a.x - cam.position.x, a.z - cam.position.z) < a.r && cam.position.y - ground(a.x, a.z) < 200;
         if (a.mesh && !on) a.mesh.visible = false;
         else if (a.mesh) a.mesh.visible = true;
         if (on) a.tick(dt);

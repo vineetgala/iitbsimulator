@@ -31,7 +31,7 @@ const LATE = 330, // ms. Everybody is drawn a moment late, so that there is alwa
   SWING = 0.46;
 export const DOING = { FOOT, BUS, AWAY, DOWN, RIDES };
 
-export function makePeople({ scene, P, life, parked, cam, foot, mode, busAt, heard }) {
+export function makePeople({ scene, P, life, parked, cam, foot, mode, busAt, heard, extra = () => null }) {
   const M = document.querySelector('meta[name="campus"]'),
     at = M && (!M.dataset.on || M.dataset.on.split(' ').includes(location.host)) ? M.content : '',
     all = new Map(), // id: everybody on campus
@@ -638,10 +638,16 @@ export function makePeople({ scene, P, life, parked, cam, foot, mode, busAt, hea
       o.D = hypot(s.x - cam.position.x, s.y - cam.position.y, s.z - cam.position.z);
       c.push(o);
     }
-    if (c.length > MOST) c.sort((a, b) => a.D - b.D);
+    if (c.length > MOST) {
+      const g = extra(); // those who bat, bowl and keep come first
+      for (const o of c) o.K = o.D - (g?.first(o.id) ? 1e4 : 0);
+      c.sort((a, b) => a.K - b.K);
+    }
     c.forEach((o, i) => {
       const s = between(o, now - o.off - late),
-        show = i < MOST && !high && s.k !== BUS;
+        game = s.k === FOOT && !o.ko ? extra() : null; // a match knows better where somebody runs, and what their arms do
+      game?.bend(o, s);
+      const show = i < MOST && !high && s.k !== BUS;
       if (!show || !dress(o)) {
         if (o.p) {
           o.g.visible = false;
@@ -654,10 +660,11 @@ export function makePeople({ scene, P, life, parked, cam, foot, mode, busAt, hea
       o.rt += dt;
       o.p.lod(o.D > 17);
       o.dT = (o.dT || 0) + dt;
-      if (o.D > 55 && (fr + i) % 2) {
+      if (o.D > 55 && (fr + i) % 2 && !game?.has(o.id)) {
         o.g.position.set(s.x, s.y + s.up, s.z);
       } else {
         pose(o, s, o.dT, t, o.D);
+        game?.dress(o, s, t);
         o.dT = 0;
       }
       if (s.k === FOOT && !o.ko) list.push(o);

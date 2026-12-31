@@ -191,6 +191,7 @@ export function makePlayer(scene, { trees, parked, lake }) {
     sw: null,
     KIND,
     ko: null,
+    boost: 0,
     fight: null,
     kick: { p: 0, y: 0, r: 0 },
   };
@@ -978,7 +979,7 @@ export function makePlayer(scene, { trees, parked, lake }) {
     if (!wet) P.weed = 0;
     const wade = !M && dep > 0 ? clamp(dep / 1.25, 0, 1) : 0,
       top = M ? (run ? K.run : K.top) : wet ? (run ? 3.1 : 1.7) * (1 - 0.4 * P.weed) : (run ? 6 : 1.9) * (1 - 0.62 * wade),
-      fast = P.nitro && !(K?.indoor && inPlace(P.x, P.z)) ? 1.8 : 1;
+      fast = (!M && P.boost) || (P.nitro && !(K?.indoor && inPlace(P.x, P.z)) ? 1.8 : 1); // boost: in cricket, where nitro would not be fair
     if (m > 0.08) {
       const dx = sin(view) * iz - cos(view) * ix,
         dz = cos(view) * iz + sin(view) * ix,

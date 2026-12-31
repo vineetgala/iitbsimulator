@@ -29,6 +29,7 @@ import { makeReport } from './report.js';
 import { makeChat } from './chat.js';
 import { makePeople } from './people.js';
 import { makeAlong } from './along.js';
+import { makeCricket } from './cricket.js';
 import { timeline } from './timeline.js';
 import { stats } from './stats.js';
 import { makeCodes } from './codes.js';
@@ -117,6 +118,7 @@ let sel = null,
   report = null,
   people = null, // everybody else who is on campus right now
   along = null,
+  cricket = null, // null too where there is no campus server: the match runs there
   chat = null,
   codes = null,
   quest = null, // the missions: js/missions.js
@@ -749,6 +751,7 @@ function menu(on) {
   } else shutAt = performance.now();
 }
 function turn(dx, dy, k) {
+  if (cricket?.turn(dx * k, dy * k)) return void (P.free = performance.now()); // aiming, not looking
   if (mode === 'drone') {
     D3.yaw -= dx * k;
     D3.pitch = Math.max(-0.9, Math.min(1.5, D3.pitch + dy * k * 0.85));
@@ -826,6 +829,7 @@ function above(on) {
   );
 }
 function setMode(m, at, face) {
+  if (cricket?.lock && (m !== 'walk' || at)) return toast('<strong>You are in a match</strong>Press the scoreboard to leave it.');
   if (m === 'cycle' && !at && foot() && (P.wet || P.tree || P.air)) {
     toast(
       P.wet ? '<strong>Not in the water</strong>Get out first, then cycle.' : '<strong>Not up here</strong>Climb down first, then cycle.',
@@ -1204,6 +1208,7 @@ function inputs() {
   const cv = $('view'),
     ray = new THREE.Raycaster(),
     ndc = new THREE.Vector2();
+  const idle = new Map(); // more fingers on the picture, each as in drag
   let dn = null,
     hv = 0;
   const hit = (e) => {
@@ -1250,10 +1255,13 @@ function inputs() {
       else if (e.button === 0 && mode === 'walk') swing();
       return;
     }
-    // the stick comes to the thumb: it can start anywhere in the lower left
-    if (mobile && !s.hidden && stick.id == null && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.45) {
-      const r = s.getBoundingClientRect(),
-        w = r.width / 2 + 6,
+    // the stick comes to the thumb: it can start anywhere in the lower left. Not while you aim at cricket: there it is only the stick itself
+    const r = s.getBoundingClientRect(),
+      left = cricket?.aiming
+        ? Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2) < r.width / 2 + 10
+        : e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.45;
+    if (mobile && !s.hidden && stick.id == null && left) {
+      const w = r.width / 2 + 6,
         x = Math.max(w, e.clientX),
         y = Math.min(innerHeight - w, e.clientY);
       s.style.transform = `translate(${x - r.left - r.width / 2}px,${y - r.top - r.height / 2}px)`;
@@ -1265,7 +1273,9 @@ function inputs() {
       return;
     }
     dn = [e.clientX, e.clientY];
-    if (mode !== 'map' && !drag) {
+    // a thumb that rests somewhere must not keep the other one from aiming
+    if (mode !== 'map' && (!drag || cricket?.aiming)) {
+      if (drag) idle.set(drag[2], drag);
       drag = [e.clientX, e.clientY, e.pointerId];
       try {
         cv.setPointerCapture(e.pointerId);
@@ -1275,6 +1285,12 @@ function inputs() {
   cv.addEventListener('contextmenu', (e) => e.preventDefault());
   cv.addEventListener('pointermove', (e) => {
     if (e.pointerId === stick.id) return mv(e);
+    if (idle.has(e.pointerId)) {
+      const d = idle.get(e.pointerId);
+      if (drag) idle.set(drag[2], drag);
+      idle.delete(e.pointerId);
+      drag = d;
+    }
     if (drag && e.pointerId === drag[2]) {
       turn(e.clientX - drag[0], e.clientY - drag[1], 0.0052 * (cam.fov / 62));
       drag[0] = e.clientX;
@@ -1306,6 +1322,7 @@ function inputs() {
       else select(null);
     }
     dn = null;
+    idle.delete(e.pointerId);
     if (!drag || e.pointerId === drag[2]) drag = null;
   };
   cv.addEventListener('pointerup', up);
@@ -1323,6 +1340,7 @@ function inputs() {
   const typing = () => /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName) && document.activeElement.type !== 'range';
   addEventListener('keydown', (e) => {
     if (along?.on && !(typing() && e.key !== 'Escape') && along.key(e)) return void e.preventDefault();
+    if (cricket && $('ask').hidden && !(typing() && e.key !== 'Escape') && !menuOpen() && cricket.key(e)) return void e.preventDefault();
     if (e.key === 'Escape') {
       if (report.on) report.close();
       else if (chat?.on) chat.close();
@@ -1489,6 +1507,10 @@ function inputs() {
     quest.on?.k === 'dash' ? quest.end() : quest.dash();
     grab();
   };
+  $('play').onclick = () => {
+    menu(false);
+    cricket?.visit();
+  };
   $('gau').onclick = () => {
     menu(false);
     quest.on?.k === 'cow' ? quest.end() : quest.cow();
@@ -1605,7 +1627,7 @@ function reach(dt) {
   offT = 0.12;
   const tk = talk.offer(),
     pe = talk.on || !along ? null : along.offer(),
-    of = talk.on ? null : quest.offer() || (pe && !pe.mate ? pe : P.offer(life) || pe);
+    of = talk.on || cricket?.lock ? null : quest.offer() || (pe && !pe.mate ? pe : P.offer(life) || pe) || cricket?.offer();
   show(talk.on ? tk : tk && !(of && /^(Ride the|Get off|Get out|Jump|Mark |Tag along|Follow|Stop following)/.test(of.t)) ? tk : of);
   thumbs();
   if (P.wet && poolAt(P.x, P.z))
@@ -1671,6 +1693,7 @@ function act() {
     );
 }
 function swing() {
+  if (cricket?.click()) return;
   if (talk.on) talk.close();
   if (fight.punch()) return;
   const w = P.on ? 'Get off first' : P.wet ? 'Not in the water' : P.tree ? 'Not up here' : '';
@@ -1738,6 +1761,7 @@ function step(dt) {
   let cut = 0,
     ex = 1;
   life.tick(dt, t, cam, mode === 'ride' ? bus : null, foot());
+  cricket?.begin(dt);
   people?.tick(dt, t);
   along?.tick(dt);
   codes?.tick(dt);
@@ -1819,6 +1843,10 @@ function step(dt) {
       o.children[0].localToWorld(pv.set(-0.46, 1.93, -0.02));
       V.eyes(pv.x, pv.y, pv.z, P.cy, P.cp, t * 9, bus.wait > 0 ? 0 : 0.35);
     }
+  } else if (cricket?.frame(dt, kk('KeyD') - kk('KeyA') + stick.x, Math.max(-1, Math.min(1, kk('KeyW') - kk('KeyS') + ud + stick.y)), lr)) {
+    P.focus(U.uWho.value);
+    show(null);
+    talk.tick(dt);
   } else {
     const eyes = !lens[mode],
       car = P.on?.k === 'car',
@@ -1834,7 +1862,7 @@ function step(dt) {
     if (cyF && stick.x) P.cy -= stick.x * dt * 1.5;
     const x0 = P.x,
       z0 = P.z;
-    const go = along?.lead(dt, Math.hypot(ix, iz) > 0.1);
+    const go = cricket?.lead() || along?.lead(dt, Math.hypot(ix, iz) > 0.1);
     if (go) {
       P.step(dt, 0, go.stop ? 0 : 1, go.run, st.rain, go.view ?? P.yaw);
       if (eyes && !go.stop && performance.now() - P.free > 1200) P.cy += V.wrap(P.yaw - P.cy) * Math.min(1, dt * 2.5);
@@ -1880,6 +1908,7 @@ function step(dt) {
         toast(`<strong>Spotted: ${w.n}</strong>${w.t} (${WILD.filter((q) => q.seen).length} of ${WILD.length})`, 6500);
       }
   }
+  cricket?.tick(dt, t);
   if (mode !== 'map') V.settle(dt, FOV());
   U.uCut.value += ((cut && !V.gliding ? 1 : 0) - U.uCut.value) * Math.min(1, dt * 6);
   if (mode === 'ride') {
@@ -1946,8 +1975,8 @@ function loop(now) {
   if (raw > 1) return;
   const dt = Math.min(0.05, raw);
   step(dt);
+  pace(raw); // before the picture: another size empties the canvas, and that would flash
   render();
-  pace(raw);
 }
 // Every 45 frames: too slow, one level down; smooth for a while, one level up again
 const PACE = { sum: 0, n: 0, slow: 0, fast: 0, from: null, idle: 0, stuck: false, wait: 2, bad: LEVELS.length, cool: 20 };
@@ -2142,7 +2171,8 @@ async function start(prev) {
       foot,
       mode: () => mode,
       busAt: () => bus.g.position,
-      heard: (m) => along.heard(m),
+      heard: (m) => (cricket?.heard(m), along.heard(m)),
+      extra: () => cricket,
     });
     along = makeAlong({
       people,
@@ -2158,6 +2188,23 @@ async function start(prev) {
         release();
       },
     });
+    cricket = makeCricket({
+      scene,
+      people,
+      P,
+      V,
+      cam,
+      life,
+      along,
+      sound: () => sound,
+      toast,
+      setMode: (...a) => (select(null), setMode(...a)),
+      foot,
+      grab,
+      release,
+      clearKeys: () => keys.clear(),
+    });
+    cricket?.count((k) => stats.hit('cricket/' + k));
     report = makeReport({
       view: () => (render(), [$('view'), $('view').width, $('view').height]),
       facts: () => {
@@ -2220,6 +2267,7 @@ async function start(prev) {
           talk?.on && 'talk',
           fight?.busy && 'punch',
           quest?.on && 'mission/' + quest.on.k,
+          cricket?.lock && 'cricket',
           chat.on && 'open/chat',
           report.on && 'open/report',
           timeline.on && 'open/timeline',
@@ -2341,6 +2389,9 @@ async function start(prev) {
       },
       get along() {
         return along;
+      },
+      get cricket() {
+        return cricket;
       },
       set q(v) {
         q = v;

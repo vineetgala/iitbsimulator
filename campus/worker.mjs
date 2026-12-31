@@ -40,7 +40,7 @@ export class Campus {
       console.error('tick', e?.stack || e);
     }
   }
-  fetch() {
+  fetch(req) {
     const { 0: theirs, 1: ours } = new WebSocketPair();
     ours.accept();
     const p = this.world.join((m) => {
@@ -49,7 +49,7 @@ export class Campus {
       } catch {
         // closed a moment ago; the event below tidies up
       }
-    });
+    }, req.headers.get('cf-connecting-ip'));
     p.shut = () => {
       try {
         ours.close(1000);
