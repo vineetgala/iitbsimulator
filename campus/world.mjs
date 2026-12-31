@@ -82,7 +82,7 @@ export class World {
   }
   leave(p) {
     if (!p.id || !this.all.delete(p.id)) return;
-    this.cricket.drop(p);
+    this.guest('drop', p);
     if (p.crew) {
       const c = p.crew;
       c.gone.set(p.key, this.now() + BACK);
@@ -94,6 +94,14 @@ export class World {
     this.down.delete(p.id);
     if (!this.came.delete(p.id)) this.went.push(p.id);
     p.id = 0;
+  }
+  // the matches are guests here: if one breaks, everybody else walks on
+  guest(what, p) {
+    try {
+      this.cricket[what](p);
+    } catch (e) {
+      console.error('cricket', what, e?.stack || e);
+    }
   }
   tell(m, but) {
     const s = JSON.stringify(m);
@@ -183,7 +191,7 @@ export class World {
       this.came.add(p.id);
     }
     this.dots(p);
-    this.cricket.back(p);
+    this.guest('back', p);
   }
   name(p, m) {
     const n = clean(m.name, 24),
@@ -225,7 +233,7 @@ export class World {
       R = (SEE * 100) ** 2;
     this.beat++;
     this.flush();
-    this.cricket.tick();
+    this.guest('tick');
     // in a big crowd half of the people get their news in one round and half in the next
     const turns = L.length > 200 ? 2 : 1;
     let company = 0;
@@ -384,7 +392,7 @@ const DO = {
       if (why) return this.to(p, { t: 'no', why });
     }
     if (m.look !== undefined) p.look = int(m.look, 0, 31) ?? p.look;
-    this.cricket.renamed(p);
+    this.guest('renamed', p);
     this.tell({ t: 'who', who: [this.card(p)] });
   },
   // may I tag along?

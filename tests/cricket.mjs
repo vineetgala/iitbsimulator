@@ -742,6 +742,53 @@ for (const pin of ['', '4321'])
   run(3000);
   is('still playing', g.st === 'play');
 }
+// ---- one broken game must not stop the others, or anybody who only walks
+{
+  const { a, b, g } = two(),
+    c = person('c'),
+    d = person('d'),
+    walker = person('w'),
+    say = console.error;
+  c.cr1('make', { g: 0, name: 'Hostel 3' });
+  const h = c.cr;
+  c.cr1('set', { overs: 1 }).cr1('start');
+  until(() => inPlay(h));
+  d.cr1('look', { id: g.id });
+  console.error = () => {};
+  g.r = { get s() { throw new Error('on purpose'); } }; // prettier-ignore
+  walker.got.length = 0;
+  g.ph = 'ready';
+  g.dl = 0;
+  g.dirty = true;
+  a.go(G.x + 60, G.z);
+  run(300);
+  is('a broken game is closed', !W.cricket.games.has(g.id));
+  is('its players are told and free', a.last('out')?.why === 'broke' && b.last('out')?.why === 'broke' && !a.cr && !b.cr);
+  is('those who watched are told too', d.last('out')?.why === 'closed' && !d.look_);
+  is('the game next to it goes on', W.cricket.games.has(h.id) && h.st === 'play' && c.cr === h);
+  is('others still see who moves', walker.got.some((m) => Array.isArray(m) || m.t === 'at' || m.t === 'n' || m.n));
+  is('its players can start again', (a.cr1('make', { g: 0, name: 'Once more' }), !!a.cr && a.cr !== g));
+  // a message that breaks a game ends that one only
+  const k = a.cr;
+  k.m.get(a.n).style = '';
+  Object.defineProperty(k, 'lead', { get() { throw new Error('on purpose'); } }); // prettier-ignore
+  a.cr1('start');
+  is('a message that breaks a game closes it', !W.cricket.games.has(k.id) && !a.cr && a.last('out').why === 'broke');
+  // and even if all of cricket is broken, people come, walk and go
+  W.cricket.tick = W.cricket.drop = W.cricket.back = () => {
+    throw new Error('on purpose');
+  };
+  walker.got.length = 0;
+  const e = person('e');
+  run(300);
+  a.go(G.x + 50, G.z);
+  run(300);
+  W.leave(e);
+  run(300);
+  is('without cricket the campus works', walker.got.some((m) => m.t === 'who') && walker.got.some((m) => m.t === 'bye' && m.ids.includes(5 + 1)));
+  is('and nobody is left behind', ![...W.all.values()].includes(e));
+  console.error = say;
+}
 // ---- the ball: the same for everybody, and never lost in thin air
 {
   let wrong = 0;

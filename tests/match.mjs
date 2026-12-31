@@ -358,6 +358,13 @@ const DO = {
       await b.do(`await until(() => X.G.ph === 'ready', 16000); return until(() => K.ball && K.T > 0, 14000)`),
     );
     is('Rohan sees them play', await a.do(`return until(() => X.G && !X.G.me && X.G.st === 'play')`));
+    // an error in the match ends cricket on that page, and nothing else
+    is(
+      'cricket breaks, the campus does not',
+      await b.do(
+        `K.pitch.begin = () => { throw new Error('on purpose'); }; await until(() => !K.lock); await wait(600); const x = P.x, z = P.z; key('KeyW', 'w'); await wait(900); C.keys.clear(); return C.people.on && !K.lock && !document.body.classList.contains('cricket') && $('crb').hidden && $('crk').hidden && Math.hypot(P.x - x, P.z - z) > 0.5`,
+      ),
+    );
   },
 };
 for (const k of only ? [only] : PARTS) await part(k, DO[k]);

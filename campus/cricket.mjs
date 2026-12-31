@@ -87,7 +87,30 @@ export class Cricket {
   }
   // ---- coming and going
   hear(p, m, now) {
-    if (typeof m.do === 'string' && Object.hasOwn(DO, m.do)) DO[m.do].call(this, p, m, now, p.cr, p.cr?.m.get(p.n));
+    if (typeof m.do !== 'string' || !Object.hasOwn(DO, m.do)) return;
+    const g = p.cr;
+    try {
+      DO[m.do].call(this, p, m, now, g, g?.m.get(p.n));
+    } catch (e) {
+      if (!g) throw e;
+      this.broke(g, e);
+    }
+  }
+  // something went wrong in one game: that one ends, whatever state it is in, and nobody else notices
+  broke(g, e) {
+    console.error('cricket game', g.id, e?.stack || e);
+    this.games.delete(g.id);
+    this.stale.add(g.ground);
+    for (const m of g.m.values()) {
+      if (this.keys.get(m.key) === g) this.keys.delete(m.key);
+      if (m.p?.cr !== g) continue;
+      m.p.cr = null;
+      this.to(m.p, { k: 'out', why: 'broke' });
+    }
+    for (const p of g.eyes) {
+      p.look_ = 0;
+      this.to(p, { k: 'out', why: 'closed' });
+    }
   }
   drop(p) {
     this.at.forEach((s) => s.delete(p));
@@ -277,22 +300,28 @@ export class Cricket {
     if (g.ph === 'ball') for (const m of [this.ballNews(g), ...g.b.log]) this.to(p, m);
   }
   // ---- once in a round
+  round(g, now) {
+    for (const m of [...g.m.values()]) if (!m.p && m.off < now) this.gone(g, m, 'away');
+    if (!this.games.has(g.id)) return;
+    if (g.st === 'pick' && (now > g.till || g.T.every((T) => T.picked))) this.innings(g, 0);
+    else if (g.st === 'mid' && now > g.till) this.innings(g, 1);
+    // against the computer the next match starts when somebody asks for it
+    else if (g.st === 'break' && now > g.till) (g.T.every((T) => T.cap) && this.start(g)) || this.lobby(g);
+    else if (g.st === 'play') {
+      if (g.ph === 'ready') this.waiting(g, now);
+      else if (g.ph === 'ball') this.play(g, (now - g.b.t0) / 1000 - LAG);
+      else if (now > g.till) this.next(g);
+    }
+    if (g.dirty) this.flush(g);
+  }
   tick() {
     const now = this.now;
-    for (const g of [...this.games.values()]) {
-      for (const m of [...g.m.values()]) if (!m.p && m.off < now) this.gone(g, m, 'away');
-      if (!this.games.has(g.id)) continue;
-      if (g.st === 'pick' && (now > g.till || g.T.every((T) => T.picked))) this.innings(g, 0);
-      else if (g.st === 'mid' && now > g.till) this.innings(g, 1);
-      // against the computer the next match starts when somebody asks for it
-      else if (g.st === 'break' && now > g.till) (g.T.every((T) => T.cap) && this.start(g)) || this.lobby(g);
-      else if (g.st === 'play') {
-        if (g.ph === 'ready') this.waiting(g, now);
-        else if (g.ph === 'ball') this.play(g, (now - g.b.t0) / 1000 - LAG);
-        else if (now > g.till) this.next(g);
+    for (const g of [...this.games.values()])
+      try {
+        this.round(g, now);
+      } catch (e) {
+        this.broke(g, e);
       }
-      if (g.dirty) this.flush(g);
-    }
     this.front = GROUNDS.map((G) => [...this.games.values()].find((g) => g.ground === G.id && this.on(g)) || null);
     if (this.w.beat % 5 === 0)
       for (const i of this.stale) {

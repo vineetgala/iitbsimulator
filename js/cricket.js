@@ -219,6 +219,7 @@ export function makeCricket({ scene, people, P, V, cam, life, along, sound, toas
             kick: '<strong>The captain took you out of the game</strong>There is room in others.',
             left: '<strong>You have left the game</strong>',
             away: '<strong>You were away too long</strong>The computer took your place. You can join again.',
+            broke: '<strong>Something went wrong in your game</strong>It is closed. You can start a new one.',
             idle: '<strong>Your game is closed</strong>Nobody came for a while, and the ground was full.',
           }[why] || '',
         );
@@ -269,8 +270,8 @@ export function makeCricket({ scene, people, P, V, cam, life, along, sound, toas
       caught: ['Caught!', `${bat}, by ${by}`],
       runout: ['Run out!', bat],
       stumped: ['Stumped!', bat],
-      six: ['SIX!', 'Chhakka!'],
-      four: ['FOUR!', 'Chauka!'],
+      six: ['SIX!', 'Over the rope'],
+      four: ['FOUR!', 'To the rope'],
       wide: ['Wide', ''],
       runs: [`${m.runs} run${m.runs > 1 ? 's' : ''}`, ''],
       bye: [`${m.runs} bye${m.runs > 1 ? 's' : ''}`, ''],
@@ -1200,7 +1201,45 @@ export function makeCricket({ scene, people, P, V, cam, life, along, sound, toas
     offer: () =>
       people.on && X.near >= 0 && !locked() && !teams.on ? { t: X.G?.me ? 'Cricket: your game' : 'Play cricket', quiet: 1, go: ask } : null,
   };
+  // an error in here ends cricket on this page, not the walk around campus with everybody else
+  let broken = false;
+  function broke(e) {
+    broken = true;
+    console.error('cricket', e);
+    for (const f of [
+      () => send({ do: 'leave' }),
+      () => send({ do: 'near', g: -1 }),
+      () => ((X.G = X.list = null), (X.near = -1), (X.watching = 0)),
+      clear,
+      free,
+      () => teams.close(),
+      hideBalls,
+      () => pitch.end(),
+      () => ['crb', 'crk', 'crm', 'crh', 'crq', 'crp'].forEach((i) => ($(i).hidden = true)),
+      () => document.body.classList.remove('cricket', 'ground'),
+      () => stats('broke'),
+      () => toast('<strong>Cricket has stopped</strong>Something went wrong. Reload the page to play again.'),
+    ])
+      try {
+        f();
+      } catch {
+        // the rest still has to be tidied up
+      }
+  }
+  const guard =
+    (f, or) =>
+    (...a) => {
+      if (broken) return or;
+      try {
+        return f(...a);
+      } catch (e) {
+        broke(e);
+        return or;
+      }
+    };
   for (const [k, or] of Object.entries({
+    heard: null,
+    visit: null,
     begin: null,
     tick: null,
     frame: false,
@@ -1212,6 +1251,6 @@ export function makeCricket({ scene, people, P, V, cam, life, along, sound, toas
     turn: false,
     offer: null,
   }))
-    A[k] = people.guard(A[k], or);
+    A[k] = guard(A[k], or);
   return A;
 }

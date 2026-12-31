@@ -5,12 +5,22 @@
       "made": [
         "Started the map"
       ]
+    },
+    {
+      "name": "Indrahas",
+      "github": "Indrahas",
+      "made": [
+        "Multiplayer cricket"
+      ]
     }
   ],
   "updates": [
     {
-      "date": "2026-12-30",
+      "date": "2026-12-31",
       "title": "Cricket, for everybody",
+      "by": [
+        "Indrahas"
+      ],
       "changes": [
         "Play cricket with others on the Gymkhana ground, at Hostel 2 and Hostel 3 and on the western ground. Alone or with friends: the computer plays whoever is missing, and you can come and go between two balls.",
         "Bat, bowl, keep wicket and field. Captains pick the teams, and a PIN keeps a game among friends.",
